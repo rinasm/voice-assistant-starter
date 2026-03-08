@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VoiceLLM — Voice Assistant</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --bg: #0a0a0f;
+      --surface: #15151e;
+      --surface2: #1e1e2e;
+      --border: #2a2a3e;
+      --text: #e4e4ef;
+      --text-dim: #8888aa;
+      --accent: #ff6b35;
+      --accent-glow: rgba(255, 107, 53, 0.3);
+      --green: #4ade80;
+      --red: #f87171;
+      --blue: #60a5fa;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    header {
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .logo h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), #ff9f6b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    
+    .logo .fire { font-size: 1.6rem; }
+    
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+    
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+    }
+    
+    .status-dot.connected { background: var(--green); }
+    
+    .tts-opt {
+      padding: 3px 10px;
+      font-size: 0.7rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tts-opt:hover { border-color: var(--accent); color: var(--text); }
+    .tts-opt.active { background: var(--accent); color: white; border-color: var(--accent); }
+    
+    .chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 800px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    
+    .message {
+      display: flex;
+      gap: 12px;
+      animation: fadeIn 0.3s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .message.user { flex-direction: row-reverse; }
+    
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+    
+    .message.assistant .avatar { background: var(--surface2); }
+    .message.user .avatar { background: var(--accent); color: white; }
+    
+    .bubble {
+      max-width: 75%;
+      padding: 12px 16px;
+      border-radius: 16px;
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+    
+    .message.assistant .bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top-left-radius: 4px;
+    }
+    
+    .message.user .bubble {
+      background: var(--accent);
+      color: white;
+      border-top-right-radius: 4px;
+    }
+    
+    .bubble .meta {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-top: 6px;
+    }
+    
+    .message.user .bubble .meta { color: rgba(255,255,255,0.6); }
+    
+    .typing {
+      display: flex;
+      gap: 4px;
+      padding: 4px 0;
+    }
+    
+    .typing span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      animation: bounce 1.4s infinite ease-in-out;
+    }
+    
+    .typing span:nth-child(2) { animation-delay: 0.16s; }
+    .typing span:nth-child(3) { animation-delay: 0.32s; }
+    
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+    
+    .input-area {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    
+    .input-row {
+      max-width: 800px;
+      margin: 0 auto;
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+    }
+    
+    .text-input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-size: 0.95rem;
+      resize: none;
+      outline: none;
+      font-family: inherit;
+      min-height: 44px;
+      max-height: 120px;
+    }
+    
+    .text-input:focus { border-color: var(--accent); }
+    .text-input::placeholder { color: var(--text-dim); }
+    
+    .btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    
+    .btn-send {
+      background: var(--accent);
+      color: white;
+      font-size: 1.2rem;
+    }
+    
+    .btn-send:hover { transform: scale(1.05); box-shadow: 0 0 20px var(--accent-glow); }
+    .btn-send:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+    
+    .btn-mic {
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      color: var(--text-dim);
+      font-size: 1.3rem;
+    }
+    
+    .btn-mic:hover { border-color: var(--accent); color: var(--accent); }
+    
+    .mode-toggle {
+      display: flex;
+      gap: 4px;
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    
+    .mode-toggle button {
+      padding: 4px 12px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .mode-toggle button.active {
+      background: var(--accent);
+      color: white;
+    }
+    
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+      gap: 12px;
+    }
+    
+    .empty-state .emoji { font-size: 3rem; }
+    .empty-state p { font-size: 0.95rem; }
+    
+    .btn-test {
+      margin-top: 8px;
+      padding: 10px 24px;
+      border-radius: 12px;
+      border: 2px solid var(--accent);
+      background: transparent;
+      color: var(--accent);
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-test:hover { background: var(--accent); color: white; }
+
+    /* ── Live Mode ── */
+    .live-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.92);
+      z-index: 100;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+    }
+    
+    .live-overlay.active { display: flex; }
+    
+    .live-visualizer {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      border: 3px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.3s;
+    }
+    
+    .live-visualizer.listening {
+      border-color: var(--green);
+      box-shadow: 0 0 40px rgba(74, 222, 128, 0.2);
+    }
+    
+    .live-visualizer.hearing {
+      border-color: var(--accent);
+      box-shadow: 0 0 60px var(--accent-glow);
+      animation: hearPulse 0.6s infinite;
+    }
+    
+    .live-visualizer.thinking {
+      border-color: var(--blue);
+      box-shadow: 0 0 40px rgba(96, 165, 250, 0.3);
+      animation: thinkSpin 2s linear infinite;
+    }
+    
+    .live-visualizer.speaking {
+      border-color: var(--accent);
+      box-shadow: 0 0 50px var(--accent-glow);
+      animation: speakPulse 1s infinite;
+    }
+    
+    @keyframes hearPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    
+    @keyframes thinkSpin {
+      0% { border-color: var(--blue); }
+      33% { border-color: var(--accent); }
+      66% { border-color: var(--green); }
+      100% { border-color: var(--blue); }
+    }
+    
+    @keyframes speakPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 30px var(--accent-glow); }
+      50% { transform: scale(1.03); box-shadow: 0 0 60px var(--accent-glow); }
+    }
+    
+    .live-icon { font-size: 4rem; }
+    
+    .live-status {
+      font-size: 1.1rem;
+      color: var(--text);
+      text-align: center;
+    }
+    
+    .live-subtitle {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      text-align: center;
+      max-width: 400px;
+    }
+    
+    .live-transcript {
+      font-size: 1rem;
+      color: var(--text);
+      text-align: center;
+      max-width: 500px;
+      min-height: 24px;
+      opacity: 0.8;
+    }
+    
+    .btn-stop-live {
+      padding: 14px 40px;
+      border-radius: 30px;
+      border: 2px solid var(--red);
+      background: transparent;
+      color: var(--red);
+      font-size: 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-stop-live:hover { background: var(--red); color: white; }
+    
+    /* Volume bar */
+    .volume-bar-container {
+      width: 200px;
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    
+    .volume-bar {
+      height: 100%;
+      background: var(--green);
+      border-radius: 3px;
+      transition: width 0.05s;
+      width: 0%;
+    }
+    
+    .volume-bar.active { background: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <span class="fire">🔥</span>
+      <h1>VoiceLLM</h1>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px;">
+      <div class="mode-toggle">
+        <button id="mode-text" class="active" onclick="setMode('text')">Text</button>
+        <button id="mode-voice" onclick="setMode('voice')">Voice</button>
+        <button id="mode-live" onclick="startLiveMode()">🎙 Live</button>
+      </div>
+      <div class="status">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Connecting...</span>
+      </div>
+    </div>
+  </header>
+  
+  <div style="display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--border);font-size:0.75rem;">
+    <span style="color:var(--text-dim);margin-right:4px;">TTS:</span>
+    <div class="mode-toggle" id="ttsToggle" style="gap:2px;">
+      <button class="tts-opt" data-tts="edge" onclick="setTTS('edge')">Edge (Local)</button>
+      <button class="tts-opt" data-tts="indicf5" onclick="setTTS('indicf5')">IndicF5 (Local)</button>
+      <button class="tts-opt active" data-tts="sarvam" onclick="setTTS('sarvam')">Sarvam AI</button>
+      <button class="tts-opt" data-tts="elevenlabs" onclick="setTTS('elevenlabs')">ElevenLabs</button>
+    </div>
+  </div>
+  
+  <div class="chat-container" id="chat">
+    <div class="empty-state" id="emptyState">
+      <div class="emoji">🔥</div>
+      <p>Say something in Malayalam!</p>
+      <p style="font-size:0.8rem;">Type, use the microphone, or try <strong>Live Mode</strong> 🎙</p>
+      <p style="font-size:0.75rem;opacity:0.6;">Hold <kbd style="background:#333;padding:2px 8px;border-radius:4px;border:1px solid #555;">Space</kbd> anywhere to talk</p>
+      <button class="btn-test" onclick="testVoice()">🔊 Test Voice</button>
+    </div>
+  </div>
+  
+  <div class="input-area" id="inputArea">
+    <div class="input-row">
+      <button class="btn btn-mic" id="micBtn" onclick="toggleRecording()" title="Hold to record">🎤</button>
+      <textarea class="text-input" id="textInput" placeholder="Type in Malayalam..." rows="1"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendText();}"></textarea>
+      <button class="btn btn-send" id="sendBtn" onclick="sendText()" disabled>➤</button>
+    </div>
+  </div>
+
+  <!-- Live Mode Overlay -->
+  <div class="live-overlay" id="liveOverlay">
+    <div class="live-visualizer" id="liveViz">
+      <span class="live-icon" id="liveIcon">🎤</span>
+    </div>
+    <div class="volume-bar-container">
+      <div class="volume-bar" id="volumeBar"></div>
+    </div>
+    <div class="live-status" id="liveStatus">Listening...</div>
+    <div class="live-transcript" id="liveTranscript"></div>
+    <div class="live-subtitle" id="liveSubtitle">Speak in Malayalam — I'll respond automatically</div>
+    <div style="display:flex;gap:12px;margin-top:8px;">
+      <button class="btn-stop-live" id="btnMuteMic" onclick="toggleMuteMic()" style="background:var(--border);min-width:120px;">🎤 Mute</button>
+      <button class="btn-stop-live" onclick="stopLiveMode()">Stop Live Mode</button>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:5250/api';
+    let mode = 'text';
+    let recording = false;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    const TEST_TEXT = 'നീ എന്തെന്നാ കളിക്കുന്നീങ്ങായി എനിക്ക് നമ്മളെ കണ്ണൂർ ഭാഷയെല്ലാം മനസ്സിലാവോ';
+
+    // ─── Live Mode State ───
+    let liveActive = false;
+    let liveStream = null;
+    let liveMuted = false;
+    let liveAudioCtx = null;
+    let liveAnalyser = null;
+    let liveProcessor = null;
+    let livePcmChunks = [];
+    let liveState = 'idle'; // idle, listening, hearing, processing, speaking
+    let speechStartTime = null;
+    let silenceStartTime = null;
+    let isSpeaking = false;
+    let liveAnimFrame = null;
+    
+    // VAD config
+    const VAD_SPEECH_THRESHOLD = 0.015;   // volume level to detect speech
+    const VAD_SILENCE_TIMEOUT = 1500;     // ms of silence to end speech
+    const VAD_MIN_SPEECH_MS = 500;        // minimum speech duration to process
+    const VAD_MAX_SPEECH_MS = 30000;      // max speech duration
+
+    async function testVoice() {
+      document.getElementById('emptyState')?.remove();
+      document.getElementById('textInput').value = TEST_TEXT;
+      sendText();
+    }
+
+    // Auto-resize textarea
+    const textInput = document.getElementById('textInput');
+    const sendBtn = document.getElementById('sendBtn');
+    
+    textInput.addEventListener('input', () => {
+      textInput.style.height = 'auto';
+      textInput.style.height = Math.min(textInput.scrollHeight, 120) + 'px';
+      sendBtn.disabled = !textInput.value.trim();
+    });
+
+    // ─── Push-to-Talk (Spacebar) ───
+    let pttActive = false;
+    let pttStream = null;
+    let pttAudioCtx = null;
+    let pttProcessor = null;
+    let pttChunks = [];
+
+    async function pttStart() {
+      if (pttActive || liveActive) return;
+      // Don't capture if typing in text input
+      if (document.activeElement === textInput) return;
+      pttActive = true;
+      pttChunks = [];
+
+      try {
+        pttStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, sampleRate: 16000 }
+        });
+        pttAudioCtx = new AudioContext({ sampleRate: 16000 });
+        const source = pttAudioCtx.createMediaStreamSource(pttStream);
+        pttProcessor = pttAudioCtx.createScriptProcessor(4096, 1, 1);
+        pttProcessor.onaudioprocess = (e) => {
+          if (pttActive) pttChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        };
+        source.connect(pttProcessor);
+        pttProcessor.connect(pttAudioCtx.destination);
+
+        // Visual feedback
+        document.getElementById('statusText').textContent = '🎤 Recording...';
+        document.getElementById('statusDot').style.background = '#ef4444';
+      } catch (err) {
+        console.error('PTT mic error:', err);
+        pttActive = false;
+      }
+    }
+
+    async function pttStop() {
+      if (!pttActive) return;
+      pttActive = false;
+
+      // Clean up audio
+      if (pttProcessor) { pttProcessor.disconnect(); pttProcessor = null; }
+      if (pttAudioCtx) { pttAudioCtx.close(); pttAudioCtx = null; }
+      if (pttStream) { pttStream.getTracks().forEach(t => t.stop()); pttStream = null; }
+
+      // Reset visual
+      document.getElementById('statusText').textContent = 'Ready';
+      document.getElementById('statusDot').style.background = '';
+
+      if (pttChunks.length === 0) return;
+
+      const pcm = mergePcmChunks(pttChunks);
+      pttChunks = [];
+
+      // Minimum ~0.3s of audio
+      if (pcm.length < 4800) return;
+
+      // STT + chat (reuse same flow as voice mode)
+      const wavBuffer = float32ToWav(pcm, 16000);
+      const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+      const formData = new FormData();
+      formData.append('audio', wavBlob, 'recording.wav');
+
+      addTyping();
+
+      try {
+        const sttRes = await fetch(`${API}/stt`, { method: 'POST', body: formData });
+        const sttData = await sttRes.json();
+        if (!sttData.text || !sttData.text.trim()) { removeTyping(); return; }
+
+        addMessage('user', sttData.text, `🎤 ${sttData.time_ms}ms`);
+
+        // Stream response
+        const res = await fetch(`${API}/chat_stream`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: sttData.text }),
+        });
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '', msgEl = null, totalTts = 0, thinkMs = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const data = JSON.parse(line.slice(6));
+            if (data.type === 'text') {
+              removeTyping();
+              thinkMs = data.think_ms;
+              msgEl = addMessage('assistant', data.response, `🧠 ${thinkMs}ms · 🔊 generating...`);
+            }
+            if (data.type === 'fulltext' && msgEl) {
+              const bubble = msgEl.querySelector('.text');
+              if (bubble) bubble.textContent = data.response;
+            }
+            if (data.type === 'audio' && data.audio) {
+              totalTts += data.tts_ms;
+              queueAudio(data.audio);
+              if (msgEl) {
+                const meta = msgEl.querySelector('.meta');
+                if (meta) meta.textContent = `🧠 ${thinkMs}ms · 🔊 ${totalTts}ms (chunk ${data.index + 1})`;
+              }
+            }
+            if (data.type === 'done' && msgEl) {
+              const meta = msgEl.querySelector('.meta');
+              if (meta) meta.textContent = `🧠 ${thinkMs}ms · 🔊 ${totalTts}ms`;
+            }
+          }
+        }
+      } catch (err) {
+        removeTyping();
+        addMessage('assistant', '❌ Error: ' + err.message);
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !e.repeat && document.activeElement !== textInput) {
+        e.preventDefault();
+        pttStart();
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      if (e.code === 'Space' && document.activeElement !== textInput) {
+        e.preventDefault();
+        pttStop();
+      }
+    });
+
+    // Health check
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${API}/health`);
+        const data = await res.json();
+        document.getElementById('statusDot').classList.toggle('connected', data.status === 'ok');
+        document.getElementById('statusText').textContent = data.status === 'ok' ? 'Ready' : 'Error';
+        // Sync TTS toggle with server
+        if (data.provider) {
+          document.querySelectorAll('.tts-opt').forEach(b => b.classList.toggle('active', b.dataset.tts === data.provider));
+        }
+      } catch {
+        document.getElementById('statusDot').classList.remove('connected');
+        document.getElementById('statusText').textContent = 'Offline';
+      }
+    }
+    checkHealth();
+    setInterval(checkHealth, 30000);
+
+    function setMode(m) {
+      mode = m;
+      document.getElementById('mode-text').classList.toggle('active', m === 'text');
+      document.getElementById('mode-voice').classList.toggle('active', m === 'voice');
+    }
+
+    async function setTTS(engine) {
+      document.querySelectorAll('.tts-opt').forEach(b => b.classList.toggle('active', b.dataset.tts === engine));
+      try {
+        const res = await fetch(`${API}/set_provider`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: engine }),
+        });
+        const data = await res.json();
+        if (data.error) console.error('Provider switch failed:', data.error);
+      } catch (err) {
+        console.error('Provider switch error:', err);
+      }
+    }
+
+    // ─── Chat Messages ───
+    function addMessage(role, text, meta = '', audioSrc = null) {
+      document.getElementById('emptyState')?.remove();
+      const chat = document.getElementById('chat');
+      const msg = document.createElement('div');
+      msg.className = `message ${role}`;
+      const avatar = role === 'user' ? '🫵' : '🔥';
+      let metaHtml = meta ? `<div class="meta">${meta}</div>` : '';
+      let audioHtml = audioSrc ? `<audio controls src="${audioSrc}"></audio>` : '';
+      msg.innerHTML = `
+        <div class="avatar">${avatar}</div>
+        <div class="bubble">
+          <div class="text">${text}</div>
+          ${audioHtml}
+          ${metaHtml}
+        </div>`;
+      chat.appendChild(msg);
+      chat.scrollTop = chat.scrollHeight;
+      return msg;
+    }
+
+    function addTyping() {
+      document.getElementById('emptyState')?.remove();
+      const chat = document.getElementById('chat');
+      const msg = document.createElement('div');
+      msg.className = 'message assistant';
+      msg.id = 'typing';
+      msg.innerHTML = `
+        <div class="avatar">🔥</div>
+        <div class="bubble">
+          <div class="typing"><span></span><span></span><span></span></div>
+        </div>`;
+      chat.appendChild(msg);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function removeTyping() { document.getElementById('typing')?.remove(); }
+
+    // ─── Audio Queue ───
+    let audioQueue = [];
+    let isPlaying = false;
+    let currentAudio = null;
+
+    async function playNextChunk() {
+      if (audioQueue.length === 0) {
+        isPlaying = false;
+        currentAudio = null;
+        // Resume listening in live mode after playback ends
+        if (liveActive && liveState === 'speaking') {
+          setLiveState('listening');
+        }
+        return;
+      }
+      isPlaying = true;
+      const { src, onStart } = audioQueue.shift();
+      const audio = new Audio(src);
+      currentAudio = audio;
+      audio.playbackRate = 1.0;
+      if (onStart) onStart();
+      audio.onended = () => { currentAudio = null; playNextChunk(); };
+      audio.onerror = () => { currentAudio = null; playNextChunk(); };
+      try { await audio.play(); } catch { currentAudio = null; playNextChunk(); }
+    }
+
+    function queueAudio(src, onStart = null) {
+      audioQueue.push({ src, onStart });
+      if (!isPlaying) playNextChunk();
+    }
+
+    function stopAllAudio() {
+      audioQueue = [];
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      isPlaying = false;
+    }
+
+    // ─── Text Send ───
+    async function sendText() {
+      const text = textInput.value.trim();
+      if (!text) return;
+      textInput.value = '';
+      textInput.style.height = 'auto';
+      sendBtn.disabled = true;
+      addMessage('user', text);
+      addTyping();
+      audioQueue = [];
+      isPlaying = false;
+      
+      try {
+        const res = await fetch(`${API}/chat_stream`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text }),
+        });
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let msgEl = null, totalTts = 0, thinkMs = 0;
+        
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const data = JSON.parse(line.slice(6));
+            if (data.type === 'text') {
+              removeTyping();
+              thinkMs = data.think_ms;
+              msgEl = addMessage('assistant', data.response, `🧠 ${data.think_ms}ms · 🔊 generating...`);
+            }
+            if (data.type === 'fulltext' && msgEl) {
+              // Update message with full response text
+              const bubble = msgEl.querySelector('.text');
+              if (bubble) bubble.textContent = data.response;
+            }
+            if (data.type === 'audio' && data.audio) {
+              totalTts += data.tts_ms;
+              queueAudio(data.audio);
+              if (msgEl) {
+                const meta = msgEl.querySelector('.meta');
+                if (meta) meta.textContent = `🧠 ${thinkMs}ms · 🔊 ${totalTts}ms (chunk ${data.index + 1})`;
+              }
+            }
+            if (data.type === 'done' && msgEl) {
+              const meta = msgEl.querySelector('.meta');
+              if (meta) meta.textContent = `🧠 ${thinkMs}ms · 🔊 ${totalTts}ms`;
+            }
+          }
+        }
+      } catch (err) {
+        removeTyping();
+        addMessage('assistant', '❌ Connection error');
+      }
+    }
+
+    // ─── Manual Recording (Voice mode) ───
+    async function toggleRecording() {
+      const btn = document.getElementById('micBtn');
+      if (!recording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+          audioChunks = [];
+          mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+          mediaRecorder.onstop = async () => {
+            stream.getTracks().forEach(t => t.stop());
+            const blob = new Blob(audioChunks, { type: 'audio/webm' });
+            await processVoiceChat(blob);
+          };
+          mediaRecorder.start();
+          recording = true;
+          btn.classList.add('recording');
+          btn.textContent = '⏹';
+        } catch (err) { alert('Microphone access denied'); }
+      } else {
+        mediaRecorder.stop();
+        recording = false;
+        btn.classList.remove('recording');
+        btn.textContent = '🎤';
+      }
+    }
+
+    async function processVoiceChat(blob) {
+      const wavBlob = await blobToWav(blob);
+      addMessage('user', '🎤 <em>Transcribing...</em>');
+      const formData = new FormData();
+      formData.append('audio', wavBlob, 'recording.wav');
+      try {
+        const sttRes = await fetch(`${API}/stt`, { method: 'POST', body: formData });
+        const sttData = await sttRes.json();
+        const msgs = document.querySelectorAll('.message.user');
+        const lastUser = msgs[msgs.length - 1];
+        lastUser.querySelector('.text').innerHTML = sttData.text;
+        lastUser.querySelector('.bubble').insertAdjacentHTML('beforeend', `<div class="meta">🎤 ${sttData.time_ms}ms</div>`);
+        if (!sttData.text) { addMessage('assistant', "Couldn't understand. Try again?"); return; }
+        addTyping();
+        const chatRes = await fetch(`${API}/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: sttData.text }),
+        });
+        const chatData = await chatRes.json();
+        removeTyping();
+        let meta = `🧠 ${chatData.think_ms}ms`;
+        if (chatData.tts_ms) meta += ` · 🔊 ${chatData.tts_ms}ms`;
+        addMessage('assistant', chatData.response, meta, chatData.audio);
+      } catch (err) {
+        removeTyping();
+        addMessage('assistant', '❌ Error processing audio');
+      }
+    }
+
+    // ─── LIVE MODE ───
+    async function startLiveMode() {
+      if (liveActive) return;
+      
+      try {
+        liveStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            sampleRate: 16000,
+          }
+        });
+      } catch (err) {
+        alert('Microphone access denied');
+        return;
+      }
+      
+      liveActive = true;
+      document.getElementById('liveOverlay').classList.add('active');
+      
+      // Set up audio analysis
+      liveAudioCtx = new AudioContext({ sampleRate: 16000 });
+      const source = liveAudioCtx.createMediaStreamSource(liveStream);
+      
+      // Analyser for volume detection
+      liveAnalyser = liveAudioCtx.createAnalyser();
+      liveAnalyser.fftSize = 512;
+      liveAnalyser.smoothingTimeConstant = 0.8;
+      source.connect(liveAnalyser);
+      
+      // ScriptProcessor to capture PCM data
+      liveProcessor = liveAudioCtx.createScriptProcessor(4096, 1, 1);
+      source.connect(liveProcessor);
+      liveProcessor.connect(liveAudioCtx.destination);
+      
+      livePcmChunks = [];
+      isSpeaking = false;
+      speechStartTime = null;
+      silenceStartTime = null;
+      
+      liveProcessor.onaudioprocess = (e) => {
+        if (!liveActive || liveState === 'processing' || liveState === 'speaking') return;
+        
+        const inputData = e.inputBuffer.getChannelData(0);
+        
+        // Calculate RMS volume
+        let sum = 0;
+        for (let i = 0; i < inputData.length; i++) sum += inputData[i] * inputData[i];
+        const rms = Math.sqrt(sum / inputData.length);
+        
+        const now = Date.now();
+        
+        // When muted: don't start new speech, but finish any ongoing recording
+        if (liveMuted && !isSpeaking) return;
+
+        if (!liveMuted && rms > VAD_SPEECH_THRESHOLD) {
+          // Speech detected
+          if (!isSpeaking) {
+            isSpeaking = true;
+            speechStartTime = now;
+            livePcmChunks = [];
+            setLiveState('hearing');
+          }
+          silenceStartTime = null;
+          // Store audio data
+          livePcmChunks.push(new Float32Array(inputData));
+        } else if (isSpeaking) {
+          // Silence during speech — keep recording in case it's a pause
+          livePcmChunks.push(new Float32Array(inputData));
+          
+          if (!silenceStartTime) silenceStartTime = now;
+          
+          const silenceDuration = now - silenceStartTime;
+          const speechDuration = now - speechStartTime;
+          
+          // End of speech detected
+          if (silenceDuration >= VAD_SILENCE_TIMEOUT || speechDuration >= VAD_MAX_SPEECH_MS) {
+            if (speechDuration >= VAD_MIN_SPEECH_MS) {
+              // Process the speech
+              const pcm = mergePcmChunks(livePcmChunks);
+              isSpeaking = false;
+              speechStartTime = null;
+              silenceStartTime = null;
+              livePcmChunks = [];
+              processLiveSpeech(pcm);
+            } else {
+              // Too short — ignore
+              isSpeaking = false;
+              speechStartTime = null;
+              silenceStartTime = null;
+              livePcmChunks = [];
+              setLiveState('listening');
+            }
+          }
+        }
+      };
+      
+      setLiveState('listening');
+      startVolumeMonitor();
+    }
+
+    function toggleMuteMic() {
+      liveMuted = !liveMuted;
+      const btn = document.getElementById('btnMuteMic');
+      if (liveMuted) {
+        btn.textContent = '🔇 Unmute';
+        btn.style.background = '#ef4444';
+      } else {
+        btn.textContent = '🎤 Mute';
+        btn.style.background = 'var(--border)';
+      }
+    }
+
+    function stopLiveMode() {
+      liveMuted = false;
+      const btn = document.getElementById('btnMuteMic');
+      if (btn) { btn.textContent = '🎤 Mute'; btn.style.background = 'var(--border)'; }
+      liveActive = false;
+      stopAllAudio();
+      
+      if (liveProcessor) { liveProcessor.disconnect(); liveProcessor = null; }
+      if (liveAnalyser) { liveAnalyser.disconnect(); liveAnalyser = null; }
+      if (liveAudioCtx) { liveAudioCtx.close(); liveAudioCtx = null; }
+      if (liveStream) { liveStream.getTracks().forEach(t => t.stop()); liveStream = null; }
+      if (liveAnimFrame) { cancelAnimationFrame(liveAnimFrame); liveAnimFrame = null; }
+      
+      document.getElementById('liveOverlay').classList.remove('active');
+      liveState = 'idle';
+    }
+
+    function setLiveState(state) {
+      liveState = state;
+      const viz = document.getElementById('liveViz');
+      const icon = document.getElementById('liveIcon');
+      const status = document.getElementById('liveStatus');
+      
+      viz.className = 'live-visualizer ' + state;
+      
+      switch (state) {
+        case 'listening':
+          icon.textContent = '🎤';
+          status.textContent = 'Listening...';
+          break;
+        case 'hearing':
+          icon.textContent = '👂';
+          status.textContent = 'Hearing you...';
+          break;
+        case 'processing':
+          icon.textContent = '🧠';
+          status.textContent = 'Thinking...';
+          break;
+        case 'speaking':
+          icon.textContent = '🔊';
+          status.textContent = 'Speaking...';
+          break;
+      }
+    }
+
+    function startVolumeMonitor() {
+      if (!liveActive || !liveAnalyser) return;
+      
+      const dataArray = new Uint8Array(liveAnalyser.frequencyBinCount);
+      
+      function update() {
+        if (!liveActive) return;
+        liveAnalyser.getByteFrequencyData(dataArray);
+        
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+        const avg = sum / dataArray.length;
+        const pct = Math.min(100, (avg / 128) * 100);
+        
+        const bar = document.getElementById('volumeBar');
+        bar.style.width = pct + '%';
+        bar.classList.toggle('active', pct > 15);
+        
+        liveAnimFrame = requestAnimationFrame(update);
+      }
+      update();
+    }
+
+    function mergePcmChunks(chunks) {
+      const totalLen = chunks.reduce((sum, c) => sum + c.length, 0);
+      const merged = new Float32Array(totalLen);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.length;
+      }
+      return merged;
+    }
+
+    async function processLiveSpeech(pcm) {
+      setLiveState('processing');
+      
+      // Convert PCM to WAV
+      const wavBuffer = float32ToWav(pcm, 16000);
+      const wavBlob = new Blob([wavBuffer], { type: 'audio/wav' });
+      
+      const t0 = Date.now();
+      const transcript = document.getElementById('liveTranscript');
+      
+      // STT
+      const formData = new FormData();
+      formData.append('audio', wavBlob, 'recording.wav');
+      
+      try {
+        const sttRes = await fetch(`${API}/stt`, { method: 'POST', body: formData });
+        const sttData = await sttRes.json();
+        const sttMs = Date.now() - t0;
+        
+        if (!sttData.text || sttData.text.trim().length === 0) {
+          setLiveState('listening');
+          return;
+        }
+        
+        transcript.textContent = `🫵 ${sttData.text}`;
+        addMessage('user', sttData.text, `🎤 ${sttData.time_ms}ms`);
+        
+        // Brain + TTS via streaming
+        const t1 = Date.now();
+        const res = await fetch(`${API}/chat_stream`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: sttData.text }),
+        });
+        
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let msgEl = null, totalTts = 0, thinkMs = 0;
+        let firstAudio = true;
+        
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const data = JSON.parse(line.slice(6));
+            
+            if (data.type === 'text') {
+              removeTyping();
+              thinkMs = data.think_ms;
+              msgEl = addMessage('assistant', data.response, `🧠 ${thinkMs}ms · 🔊 ...`);
+              transcript.textContent = `🔥 ${data.response}`;
+            }
+            
+            if (data.type === 'fulltext' && msgEl) {
+              const bubble = msgEl.querySelector('.text');
+              if (bubble) bubble.textContent = data.response;
+              transcript.textContent = `🔥 ${data.response}`;
+            }
+            
+            if (data.type === 'audio' && data.audio) {
+              totalTts += data.tts_ms;
+              queueAudio(data.audio, firstAudio ? () => setLiveState('speaking') : null);
+              firstAudio = false;
+              if (msgEl) {
+                const meta = msgEl.querySelector('.meta');
+                if (meta) meta.textContent = `🧠 ${thinkMs}ms · 🔊 ${totalTts}ms`;
+              }
+            }
+            
+            if (data.type === 'done' && msgEl) {
+              const meta = msgEl.querySelector('.meta');
+              if (meta) meta.textContent = `🧠 ${thinkMs}ms · 🔊 ${totalTts}ms`;
+            }
+          }
+        }
+        
+        // If no audio was queued, go back to listening
+        if (firstAudio) setLiveState('listening');
+        
+      } catch (err) {
+        console.error('Live processing error:', err);
+        transcript.textContent = '❌ Error';
+        setTimeout(() => { if (liveActive) setLiveState('listening'); }, 1000);
+      }
+    }
+
+    // ─── Utility ───
+    async function blobToWav(blob) {
+      const arrayBuffer = await blob.arrayBuffer();
+      const audioContext = new AudioContext({ sampleRate: 16000 });
+      const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+      const pcm = audioBuffer.getChannelData(0);
+      await audioContext.close();
+      const wavBuffer = float32ToWav(pcm, 16000);
+      return new Blob([wavBuffer], { type: 'audio/wav' });
+    }
+
+    function float32ToWav(samples, sampleRate) {
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, samples.length * 2, true);
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      }
+      return buffer;
+    }
+  </script>
+</body>
+</html>

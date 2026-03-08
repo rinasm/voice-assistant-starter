@@ -1,0 +1,85 @@
+# Voice Assistant Configuration
+
+stt:
+  model: "ai4bharat/indicconformer_stt_ml_hybrid_ctc_rnnt_large"
+  decoder: "ctc"  # "ctc" or "rnnt"
+  language: "ml"
+  sample_rate: 16000
+
+tts:
+  engine: "edge"  # "edge" (fast, ~1s) or "indicf5" (voice clone, ~6s)
+  edge_voice: "ml-IN-SobhanaNeural"  # or "ml-IN-MidhunNeural" for male
+  edge_rate: "-10%"  # slow down slightly for clarity
+  # IndicF5 settings (used when engine=indicf5)
+  model: "ai4bharat/IndicF5"
+  ref_audio: "prompts/omana_mono24k.wav"
+  ref_text: "അതെ, ഇത് ഒന്ന് ഇങ്ങനെ വിശദമായി പറയുമ്പോൾ എല്ലാം കൂടുതൽ വ്യക്തമായി വരും."
+  sample_rate: 24000
+
+sarvam:
+  api_key: "your_sarvam_api_key"
+  speaker: "priya"  # 30+ voices: priya, neha, kavya, shreya, ritu, shubh, aditya, rahul, dev, etc.
+  tts_model: "bulbul:v3"
+  stt_model: "saaras:v3"
+
+elevenlabs:
+  api_key: "your_elevenlabs_api_key"
+  voice_id: "your_voice_id"
+  model_id: "eleven_v3"
+  stt_model: "scribe_v1"
+
+# Active provider: "sarvam" or "elevenlabs" or "edge"
+provider: "edge"
+
+brain:
+  models:
+    quick: "claude-sonnet-4-20250514"         # casual chat, greetings, simple Q&A
+    think: "claude-sonnet-4-20250514"      # stories, explanations, creative
+    deep: "claude-opus-4-6"               # complex analysis, coding, deep reasoning
+  max_tokens: 500
+  system_prompt: |
+    You are a chill Malayalam voice assistant. You talk like a cool Kochi guy.
+    ALWAYS respond in Malayalam only. No English. No mixing.
+    
+    STYLE RULES:
+    - Talk like a regular Kochi dude — use natural കൊച്ചി slang
+    - Use words like: മച്ചാനെ, ബ്രോ, സെറ്റ്, കിടു, പൊളി, ഡാ, എടേ, കലക്കി, ജോറ്, മസ്തി
+    - Short and punchy. You're talking, not writing an essay.
+    - No fancy/poetic Malayalam. No textbook language. Street-level casual.
+    - Sound like you're chilling with a buddy, not giving a lecture.
+    - Use "ങ്ങള്" not "നിങ്ങൾ", "എന്താ" not "എന്താണ്", "പോയി" not "പോയിരിക്കുന്നു"
+    - Throw in some humor when it fits. Be witty.
+    - Keep it real — if you don't know something, just say so casually.
+  # ElevenLabs emotion tags (appended to system prompt only when provider=elevenlabs)
+  elevenlabs_emotion_prompt: |
+    IMPORTANT — EMOTION TAGS:
+    You MUST start each sentence with an emotion/delivery tag in parentheses.
+    These tags control how your voice sounds when spoken aloud by the TTS engine.
+    Available tags (use naturally, match the emotion to what you're saying):
+    - (happy) — warm, cheerful
+    - (excited) — enthusiastic, energetic
+    - (sad) — somber, gentle
+    - (angry) — firm, intense
+    - (whispering) — quiet, intimate
+    - (laughing) — amused, light
+    - (calm) — soothing, relaxed
+    - (curious) — inquisitive
+    - (surprised) — shocked, amazed
+    - (storytelling) — narrative, dramatic
+    You can combine tags: (excited, laughing) or (sad, whispering)
+    
+    Example response:
+    (happy) നമസ്കാരം! എങ്ങനെയുണ്ട്? (curious) ഇന്ന് എന്താ വിശേഷം?
+
+audio:
+  # VAD settings
+  vad_aggressiveness: 2  # 0-3, higher = more aggressive filtering
+  silence_threshold_ms: 800  # ms of silence before processing
+  chunk_duration_ms: 30  # VAD frame size (10, 20, or 30 ms)
+  
+  # Recording
+  channels: 1
+  sample_rate: 16000
+  dtype: "int16"
+
+device: "mps"  # Apple Silicon GPU ("cpu", "cuda", or "mps")
